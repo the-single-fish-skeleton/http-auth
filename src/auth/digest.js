@@ -21,17 +21,49 @@ class Digest extends Base {
     // Array of random strings sent to clients.
     this.nonces = [];
 
-    // Algorithm of encryption, could be MD5 or MD5-sess, default is MD5.
-    if ("MD5-sess" !== options.algorithm) {
+    // Algorithm of encryption, could be MD5 or MD5-sess 
+    // or SHA-256 or SHA-256-sess
+    // or MD5-newcompat or MD5-sess-newcompat
+    //, default is MD5.
+    if (options.algorithm !== "MD5-sess"
+      && options.algorithm !== "SHA-256"
+      && options.algorithm !== "SHA-256-sess"
+      && options.algorithm !== "MD5-newcompat"
+      && options.algorithm !== "MD5-sess-newcompat"
+    ) {
       this.options.algorithm = "MD5";
     }
+    // Algorithm of encryption, could be MD5 or MD5-sess or SHA-256 or SHA-256-sess
+    // default is MD5.
+    // switch (options.algorithm) {
+    // case 'MD5-sess':
+    //   this.options.algorithm = "MD5-sess";
+    //   break;
+    // case 'SHA-256':
+    //   this.options.algorithm = "SHA-256";
+    //   break;
+    // case 'SHA-256-sess':
+    //   this.options.algorithm = "SHA-256-sess";
+    //   break;
+    // case 'MD5-newcompat':
+    //   this.options.algorithm = "MD5-newcompat";
+    //   break;
+    // case 'MD5-sess-newcompat':
+    //   this.options.algorithm = "MD5-sess-newcompat";
+    //   break;
+    // case 'MD5':
+    // default:
+    //   this.options.algorithm = "MD5";
+    //   break;
+    // }
 
     // Quality of protection is by default auth.
     if (options.qop === "none") {
       this.options.qop = "";
     } else {
       this.options.qop = "auth";
-    }
+    } 
+    // Quality of protection no auth-int unfortunately
   }
 
   // Process user line.
@@ -80,16 +112,47 @@ class Digest extends Base {
     if (co.algorithm === "MD5-sess") {
       ha1 = utils.md5(`${ha1}:${co.nonce}:${co.cnonce}`);
     }
+    else if (co.algorithm === "SHA-256-sess") {
+      ha1 = utils.sha256(`${ha1}:${co.nonce}:${co.cnonce}`);
+    }
 
     let response = undefined;
 
     // Quality of protection.
-    if (co.qop) {
-      response = utils.md5(
-        `${ha1}:${co.nonce}:${co.nc}:${co.cnonce}:${co.qop}:${ha2}`
-      );
-    } else {
-      response = utils.md5(`${ha1}:${co.nonce}:${ha2}`);
+    if (co.qop === "auth") {
+      if (co.algorithm === "SHA-256" || co.algorithm === "SHA-256-sess") {
+        const data =
+          `${co.nonce}:${co.nc}:${co.cnonce}:${co.qop}:${ha2}`;
+        // KD(secret, data) = H(concat(secret, ":", data))
+        response = utils.sha256(`${ha1}:${data}`);
+      }
+      else if (co.algorithm === "MD5-newcompat" || co.algorithm === "MD5-sess-newcompat") {
+        // new algorithm, with keyed digest
+        const data =
+          `${co.nonce}:${co.nc}:${co.cnonce}:${co.qop}:${ha2}`;
+        response = utils.md5(`${ha1}:${data}`);
+      }
+      else if (co.algorithm === "MD5" || co.algorithm === "MD5-sess") {
+        // old algorithm, no keyed digest
+        response = utils.md5(
+          `${ha1}:${co.nonce}:${co.nc}:${co.cnonce}:${co.qop}:${ha2}`
+        );
+      }
+    } 
+    else if (co.qop === "") {
+      if (co.algorithm === "MD5" 
+        || co.algorithm === "MD5-sess")
+          response = utils.md5(`${ha1}:${co.nonce}:${ha2}`);
+      else if (co.algorithm === "SHA-256" 
+        || co.algorithm === "SHA-256-sess")
+          response = utils.sha256(`${ha1}:${co.nonce}:${ha2}`);
+      else if (co.algorithm === "MD5-newcompat"
+        || co.algorithm === "MD5-sess-newcompat")
+          response = utils.md5(`${ha1}:${co.nonce}:${ha2}`);
+    }
+    else {
+      // co.qop === "auth-int" no integrity protection
+      throw new Error("Not implemented!");
     }
 
     // If calculated response is equal to client's response.

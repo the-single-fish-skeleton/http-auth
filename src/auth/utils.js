@@ -20,6 +20,13 @@ utils.sha1 = input => {
   return hash.digest("base64");
 };
 
+utils.sha256 = input => {
+  let hash = crypto.createHash("sha256");
+  hash.update(input);
+
+  return hash.digest("hex");
+}
+
 // Encode to base64 string.
 utils.base64 = input => {
   return Buffer.from(input, "utf8").toString("base64");
