@@ -86,7 +86,7 @@ class Digest extends Base {
       let params = match[1];
 
       // Split the parameters by comma.
-      let tokens = params.split(/,(?=(?:[^"]|"[^"]*")*$)/);
+      let tokens = params.split(/,(?=(?:[^"]|"[^"]*")*$)/g);
       // Parse parameters.
       let i = 0;
       let len = tokens.length;
