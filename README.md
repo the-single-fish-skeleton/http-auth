@@ -3,14 +3,14 @@
 
 [![build](https://github.com/gevorg/http-auth/workflows/build/badge.svg)](https://github.com/gevorg/http-auth/actions/workflows/build.yml)
 
-#### Forked by me to upgrade this library over to SHA256 hashing algorithm.
+#### Forked by me to upgrade this library over to SHA256 hashing algorithm. Credit: github.com/gevorg
 
 ## Installation
 
 Via git (or downloaded tarball):
 
 ```bash
-$ git clone git@github.com:gevorg/http-auth.git
+$ git clone git@github.com:the-single-fish-skeleton/http-auth.git
 ```
 Via [npm](http://npmjs.org/):
 
