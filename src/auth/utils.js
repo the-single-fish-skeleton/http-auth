@@ -37,5 +37,12 @@ utils.decodeBase64 = input => {
   return Buffer.from(input, "base64").toString("utf8");
 };
 
+utils.randomHexString = (chars) => {
+  const bytes = (chars % 2) ? Math.floor(chars/2) : chars/2;
+  let token = crypto.randomBytes(bytes).toString('hex');
+  if (chars % 2) token += "0";
+  return token;
+};
+
 // Export utils.
 module.exports = utils;

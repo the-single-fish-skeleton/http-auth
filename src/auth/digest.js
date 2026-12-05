@@ -64,6 +64,8 @@ class Digest extends Base {
       this.options.qop = "auth";
     } 
     // Quality of protection no auth-int unfortunately
+
+    this.options.opaque = utils.randomHexString(16); 
   }
 
   // Process user line.
@@ -262,9 +264,9 @@ class Digest extends Base {
   generateHeader(result) {
     let nonce = this.askNonce();
     let stale = result.stale ? true : false;
-
+    // opaque: 16 characters hex or Base64 data
     // Returning it.
-    return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm="${this.options.algorithm}", stale="${stale}"`;
+    return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm=${this.options.algorithm}, stale=${stale}, opaque="${this.options.opaque}"`;
   }
 }
 
