@@ -164,7 +164,7 @@ class Digest extends Base {
   // Searching for user.
   findUser(req, co, callback) {
     if (this.validateNonce(co.nonce, co.qop, co.nc)) {
-      let ha2 = getUtilHash(`${req.method}:${co.uri}`, co.algorithm);
+      let ha2 = this.getUtilHash(`${req.method}:${co.uri}`, co.algorithm);
 
       if (this.checker) {
         // Custom authentication.
@@ -255,7 +255,7 @@ class Digest extends Base {
 
   // Generates and returns new random nonce.
   askNonce() {
-    let nonce = getUtilHash(uuid());
+    let nonce = this.getUtilHash(uuid());
     this.nonces.push([nonce, Date.now(), 0]);
 
     return nonce;
