@@ -68,6 +68,21 @@ class Digest extends Base {
     this.options.opaque = utils.randomHexString(16); 
   }
 
+  getUtilHash(input, algorithm) {
+    let result = "";
+    if (algorithm === "MD5" 
+      || algorithm === "MD5-sess")
+        result = utils.md5(input);
+    else if (algorithm === "SHA-256" 
+      || algorithm === "SHA-256-sess")
+        result = utils.sha256(input);
+    else if (algorithm === "MD5-newcompat"
+      || algorithm === "MD5-sess-newcompat")
+        result = utils.md5(input);
+
+    return result;
+  }
+
   // Process user line.
   processLine(line) {
     let tokens = line.split(":");
@@ -255,7 +270,7 @@ class Digest extends Base {
 
   // Generates and returns new random nonce.
   askNonce() {
-    let nonce = this.getUtilHash(uuid());
+    let nonce = this.getUtilHash(uuid(), this.options.algorithm);
     this.nonces.push([nonce, Date.now(), 0]);
 
     return nonce;
@@ -268,21 +283,6 @@ class Digest extends Base {
     // opaque: 16 characters hex or Base64 data
     // Returning it.
     return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm=${this.options.algorithm}, stale=${stale}, opaque="${this.options.opaque}"`;
-  }
-
-  getUtilHash(input, algorithm) {
-    let result = "";
-    if (algorithm === "MD5" 
-      || algorithm === "MD5-sess")
-        result = utils.md5(input);
-    else if (algorithm === "SHA-256" 
-      || algorithm === "SHA-256-sess")
-        result = utils.sha256(input);
-    else if (algorithm === "MD5-newcompat"
-      || algorithm === "MD5-sess-newcompat")
-        result = utils.md5(input);
-
-    return result;
   }
 }
 
