@@ -25,37 +25,37 @@ class Digest extends Base {
     // or SHA-256 or SHA-256-sess
     // or MD5-newcompat or MD5-sess-newcompat
     //, default is MD5.
-    if (options.algorithm !== "MD5-sess"
-      && options.algorithm !== "SHA-256"
-      && options.algorithm !== "SHA-256-sess"
-      && options.algorithm !== "MD5-newcompat"
-      && options.algorithm !== "MD5-sess-newcompat"
-    ) {
-      this.options.algorithm = "MD5";
-    }
+    // if (options.algorithm !== "MD5-sess"
+    //   && options.algorithm !== "SHA-256"
+    //   && options.algorithm !== "SHA-256-sess"
+    //   && options.algorithm !== "MD5-newcompat"
+    //   && options.algorithm !== "MD5-sess-newcompat"
+    // ) {
+    //   this.options.algorithm = "MD5";
+    // }
     // Algorithm of encryption, could be MD5 or MD5-sess or SHA-256 or SHA-256-sess
     // default is MD5.
-    // switch (options.algorithm) {
-    // case 'MD5-sess':
-    //   this.options.algorithm = "MD5-sess";
-    //   break;
-    // case 'SHA-256':
-    //   this.options.algorithm = "SHA-256";
-    //   break;
-    // case 'SHA-256-sess':
-    //   this.options.algorithm = "SHA-256-sess";
-    //   break;
-    // case 'MD5-newcompat':
-    //   this.options.algorithm = "MD5-newcompat";
-    //   break;
-    // case 'MD5-sess-newcompat':
-    //   this.options.algorithm = "MD5-sess-newcompat";
-    //   break;
-    // case 'MD5':
-    // default:
-    //   this.options.algorithm = "MD5";
-    //   break;
-    // }
+    switch (options.algorithm) {
+    case 'MD5-sess':
+      this.options.algorithm = "MD5-sess";
+      break;
+    case 'SHA-256':
+      this.options.algorithm = "SHA-256";
+      break;
+    case 'SHA-256-sess':
+      this.options.algorithm = "SHA-256-sess";
+      break;
+    case 'MD5-newcompat':
+      this.options.algorithm = "MD5-newcompat";
+      break;
+    case 'MD5-sess-newcompat':
+      this.options.algorithm = "MD5-sess-newcompat";
+      break;
+    case 'MD5':
+    default:
+      this.options.algorithm = "MD5";
+      break;
+    }
 
     // Quality of protection is by default auth.
     if (options.qop === "none") {
@@ -65,7 +65,10 @@ class Digest extends Base {
     } 
     // Quality of protection no auth-int unfortunately
 
-    this.options.opaque = utils.randomHexString(16); 
+    // Generated once when constructor is called by default and persists
+    this.opaque = this.getUtilHash(
+      uuid(), this.options.algorithm
+    );
   }
 
   getUtilHash(input, algorithm) {
@@ -178,7 +181,8 @@ class Digest extends Base {
 
   // Searching for user.
   findUser(req, co, callback) {
-    if (this.validateNonce(co.nonce, co.qop, co.nc)) {
+    if (this.validateNonce(co.nonce, co.qop, co.nc, co.cnonce)) {
+      // the rest as usual
       let ha2 = this.getUtilHash(`${req.method}:${co.uri}`, co.algorithm);
 
       if (this.checker) {
@@ -223,8 +227,10 @@ class Digest extends Base {
 
   // Remove nonces.
   removeNonces(noncesToRemove) {
+    // this is a O(n^2) algorithm
     noncesToRemove.forEach(nonce => {
-      let index = this.nonces.indexOf(nonce);
+      const isMatchNonce = (sNonce => sNonce[0] === nonce);
+      let index = this.nonces.findIndex(isMatchNonce);
       if (index != -1) {
         this.nonces.splice(index, 1);
       }
@@ -232,7 +238,7 @@ class Digest extends Base {
   }
 
   // Validate nonce.
-  validateNonce(nonce, qop, nc) {
+  validateNonce(nonce, qop, nc, cnonce) {
     let found = false;
 
     // Current time.
@@ -252,9 +258,11 @@ class Digest extends Base {
             if (ncNum > serverNonce[2]) {
               found = true;
               serverNonce[2] = ncNum;
+              serverNonce[3] = cnonce;
             }
           } else {
             found = true;
+            serverNonce[3] = cnonce;
           }
         }
       } else {
@@ -271,18 +279,40 @@ class Digest extends Base {
   // Generates and returns new random nonce.
   askNonce() {
     let nonce = this.getUtilHash(uuid(), this.options.algorithm);
-    this.nonces.push([nonce, Date.now(), 0]);
+    let cnonce = ""; // empty for first interaction
+    this.nonces.push([nonce, Date.now(), 0, cnonce]);
 
     return nonce;
+  }
+
+  // Gets and returns the current opaque
+  askOpaque() {
+    return this.opaque;
+  }
+
+  // Gets and returns the current cnonce attached to nonce
+  askCnonce(nonce) {
+    const isMatchNonce = (sNonce => sNonce[0] === nonce);
+    let index = this.nonces.findIndex(isMatchNonce);
+    if (index !== -1) {
+      return "";
+    }
+    else {
+      return this.nonces[index][3];
+    }
   }
 
   // Generates request header.
   generateHeader(result) {
     let nonce = this.askNonce();
     let stale = result.stale ? true : false;
-    // opaque: 16 characters hex or Base64 data
+    const opaque = this.askOpaque();
+    const cnonce = this.askCnonce(nonce);
     // Returning it.
-    return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm=${this.options.algorithm}, stale=${stale}, opaque="${this.options.opaque}"`;
+    if (cnonce === "") // first interaction with client, no cnonce
+      return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm=${this.options.algorithm}, stale=${stale}, opaque="${opaque}"`;
+    else
+      return `Digest realm="${this.options.realm}", qop="${this.options.qop}", nonce="${nonce}", algorithm=${this.options.algorithm}, stale=${stale}, opaque="${opaque}", cnonce="${cnonce}"`;
   }
 }
 
